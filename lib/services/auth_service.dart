@@ -46,11 +46,39 @@ class AuthService {
     await _auth.signOut();
   }
 
-  Future<void> deleteAccount() async {
+  Future<void> deleteAccount(String password) async {
     final currentUserID = _auth.currentUser!.uid;
+    final user = _auth.currentUser!;
+    final credential = EmailAuthProvider.credential(
+      email: user.email!, 
+      password: password
+    );
 
-    await OneSignal.logout();
-    await _firestore.collection("Users").doc(currentUserID).delete();
-    await _auth.currentUser!.delete();
+    try {
+      await user.reauthenticateWithCredential(credential);
+      await _profileService.deleteProfilePhoto();
+      await _deleteSubcollection(currentUserID, "profile");
+      await _deleteSubcollection(currentUserID, "contacts");
+      await _deleteSubcollection(currentUserID, "blocked_contacts");
+      await _firestore.collection("Users").doc(currentUserID).delete();
+      await OneSignal.logout();
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == "wrong-password" || e.code == "invalid-credential") {
+        throw Exception("Incorrect password.");
+      } 
+      rethrow;
+    }
+  }
+
+  Future<void> _deleteSubcollection(String uid, String collectionName) async {
+    final collection = _firestore
+        .collection("Users")
+        .doc(uid)
+        .collection(collectionName);
+    final documents = await collection.get();
+    for (final document in documents.docs) {
+      await document.reference.delete();
+    }
   }
 }

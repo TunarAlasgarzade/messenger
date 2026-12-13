@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class MyTextfield extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
+  final Widget? suffixIcon;
   final String hintText;
   final bool obscureText;
   final int? minLines;
@@ -12,6 +13,7 @@ class MyTextfield extends StatelessWidget {
     required this.controller,
     required this.obscureText,
     required this.hintText,
+    this.suffixIcon,
     this.onChanged,
     this.minLines,
     this.maxLines
@@ -43,6 +45,7 @@ class MyTextfield extends StatelessWidget {
             width: 2
           ),
         ),
+        suffixIcon: suffixIcon,
         hintText: hintText,
         hintStyle: const TextStyle(
           color: Colors.grey

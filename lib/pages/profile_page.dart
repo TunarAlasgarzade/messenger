@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:messenger/components/my_textfield.dart';
 import 'package:messenger/pages/login_page.dart';
 import 'package:messenger/services/auth_service.dart';
 import 'package:messenger/services/profile_service.dart';
@@ -13,10 +14,13 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final ImagePicker _picker = ImagePicker();
+  final _passwordController = TextEditingController();
+  final _picker = ImagePicker();
   final userEmail = FirebaseAuth.instance.currentUser!.email;
   final _authService = AuthService();
   final _profileService = ProfileService();
+  bool _isPasswordVisible = false;
+  bool _isDeleting = false;
   String? _profilePhoto;
 
   Future<void> pickProfilePhoto() async {
@@ -46,12 +50,52 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> deleteAccount(StateSetter setDialogState) async {
+    if (_passwordController.text.trim().isEmpty) return;
+    try {
+      setDialogState(() {
+        _isDeleting = true;
+      });
+      await _authService.deleteAccount(_passwordController.text);
+      _passwordController.clear();
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => LoginPage()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setDialogState(() {
+        _isDeleting = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceFirst("Exception: ", ""), 
+            style: TextStyle(
+              color: Colors.white, 
+              fontWeight: FontWeight.bold
+            )
+          ), 
+          backgroundColor: Colors.red,
+        )
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     loadProfilePhoto();
   }
   
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -61,7 +105,7 @@ class _ProfilePageState extends State<ProfilePage> {
         title: Text("Profile", style: TextStyle(color: Colors.white)),
       ),
       body: SafeArea(
-        child: Center(
+        child: SingleChildScrollView(
           child: Column(
             children: [
               SizedBox(height: 10),
@@ -107,7 +151,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 )
               ),
               Visibility(
-                visible: _profilePhoto != null ? true : false,
+                visible: _profilePhoto != null,
                 child: ListTile(
                   leading: Icon(Icons.no_photography_outlined),
                   title: Text("Delete Profile Photo"),
@@ -174,40 +218,144 @@ class _ProfilePageState extends State<ProfilePage> {
               ListTile(
                 leading: Icon(Icons.delete_forever, color: Colors.red),
                 title: Text("Delete Account", style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
-                onTap: () {
-                  showDialog(
-                    context: context, 
-                    builder: (context) => AlertDialog(
-                      title: Text("Delete Account?"),
-                      content: Text("Are you sure? This action cannot be undone."),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context), 
-                          child: Text("Cancel", style: TextStyle(color: Colors.green))
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            await _authService.deleteAccount();
-                            if (context.mounted) {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => LoginPage(),
-                                ),
-                              );
-                            }
-                          }, 
-                          child: Text("Delete Account", style: TextStyle(color: Colors.red))
-                        )
-                      ],
-                    )
-                  );
-                }
+                onTap: () => showDialog(
+                  context: context, 
+                  builder: (context) => _deleteAccountDialog(context),
+                )
               ),
             ],
           ),
         )
       ),
+    );
+  }
+
+  Widget _deleteAccountDialog(BuildContext context) {
+    return AlertDialog(
+      title: Text("Delete Account?"),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("Are you sure you want to delete your account?"),
+          SizedBox(height: 12),
+          Text("The following data will be deleted:"),
+          _buildDataItem(
+            "Your account.",
+            Icons.delete_outline,
+            Colors.red,
+          ),
+          _buildDataItem(
+            "Your profile information and profile photo.",
+            Icons.delete_outline,
+            Colors.red,
+          ),
+          _buildDataItem(
+            "Your contacts and blocked contacts.",
+            Icons.delete_outline,
+            Colors.red,
+          ),
+          SizedBox(height: 12),
+          Text("The following data will NOT be deleted:"),
+          _buildDataItem(
+            "Your chat rooms.",
+            Icons.check_circle_outline,
+            Colors.green,
+          ),
+          _buildDataItem(
+            "Your messages.",
+            Icons.check_circle_outline,
+            Colors.green,
+          ),
+          _buildDataItem(
+            "Photos and audio files shared in chats.",
+            Icons.check_circle_outline,
+            Colors.green,
+          ),
+          SizedBox(height: 12),
+          Text(
+            "This action is permanent. Your account information cannot be recovered.", 
+            style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text("Cancel", style: TextStyle(color: Colors.green))
+        ),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(context);
+            showDialog(
+              context: this.context, 
+              builder: (context) => _confirmPasswordDialog(),
+            );
+          },
+          child: Text("Delete Account", style: TextStyle(color: Colors.red))
+        ),
+      ],
+    );
+  }
+
+  Widget _confirmPasswordDialog() {
+    return StatefulBuilder(
+      builder: (context, setDialogState) {
+        return AlertDialog(
+          title: Text("Confirm Password"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text("Enter your password to permanently delete your account."),
+              SizedBox(height: 20),
+              MyTextfield(
+                controller: _passwordController, 
+                obscureText: !_isPasswordVisible, 
+                hintText: "Password",
+                suffixIcon: IconButton(
+                  onPressed: () {
+                    setDialogState(() {
+                      _isPasswordVisible = !_isPasswordVisible;
+                    });
+                  }, 
+                  icon: Icon(
+                    _isPasswordVisible 
+                      ? Icons.visibility_off
+                      : Icons.visibility
+                  )
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                if (!_isDeleting) {
+                  Navigator.pop(context); 
+                  _passwordController.clear();
+                }
+              },
+              child: Text("Cancel", style: TextStyle(color: Colors.green)),
+            ),
+            TextButton(
+              onPressed: _isDeleting ? null : () => deleteAccount(setDialogState),
+              child: _isDeleting 
+              ? CircularProgressIndicator() 
+              : Text("Delete Account", style: TextStyle(color: Colors.red)),
+            )
+          ],
+        );
+      }
+    );
+  }
+
+  Widget _buildDataItem(String text, IconData icon, Color color) {
+    return Row(
+      children: [
+        Icon(icon, color: color, size: 18),
+        SizedBox(width: 8),
+        Expanded(child: Text(text)),
+      ],
     );
   }
 }

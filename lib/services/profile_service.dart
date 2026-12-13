@@ -118,29 +118,35 @@ class ProfileService {
         .get();
     final publicId = data.data()?["profilePhotoPublicID"];
 
-    if (publicId != null) {
-      final deleteRequest = await http.post(
-        Uri.parse("https://messenger-notifications.t-alasgarzade.workers.dev/"),
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $idToken"
-        },
-        body: jsonEncode({
-          "action": "deleteProfilePhoto",
-          "publicId": publicId
-        }),
-      );
-
-      if (deleteRequest.statusCode == 200) {
-        await _firestore.collection("Users").doc(currentUserID).collection("profile").doc("data").set(
-          {
-            "profilePhoto": FieldValue.delete(),
-            "profilePhotoPublicID": FieldValue.delete(),
-          },
-          SetOptions(merge: true)
-        );
-      }
+    if (publicId == null || publicId is! String || publicId.isEmpty) return;
+    
+    if (!publicId.startsWith("profiles/$currentUserID/")) {
+      throw Exception("Invalid profile photo public ID");
     }
+
+    final deleteRequest = await http.post(
+      Uri.parse("https://messenger-notifications.t-alasgarzade.workers.dev/"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $idToken"
+      },
+      body: jsonEncode({
+        "action": "deleteProfilePhoto",
+        "publicId": publicId
+      }),
+    );
+
+    if (deleteRequest.statusCode != 200) {
+      throw Exception("Failed to delete profile photo: ${deleteRequest.body}");
+    }
+
+    await _firestore.collection("Users").doc(currentUserID).collection("profile").doc("data").set(
+      {
+        "profilePhoto": FieldValue.delete(),
+        "profilePhotoPublicID": FieldValue.delete(),
+      },
+      SetOptions(merge: true)
+    );
   }
 
   Future<void> setStatus(bool isOnline) async {
