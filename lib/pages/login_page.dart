@@ -17,16 +17,32 @@ class _LoginPageState extends State<LoginPage> {
   final _authService = AuthService();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool isLoginingIn = false;
+  bool isLoggingIn = false;
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: TextStyle(
+            color: Colors.white, 
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: Color(0xFFBD4444),
+      )
+    );
+  }
 
   Future<void> login() async {
+    if (isLoggingIn) return;
     if (_emailController.text.trim().isNotEmpty && _passwordController.text.trim().isNotEmpty) {
       try {
         setState(() {
-          isLoginingIn = true;
+          isLoggingIn = true;
         });
         await _authService.signInWithEmailAndPassword(
-          _emailController.text, 
+          _emailController.text.trim(), 
           _passwordController.text, 
         );
         if(!mounted) return;
@@ -36,40 +52,30 @@ class _LoginPageState extends State<LoginPage> {
           )
         );
       } on FirebaseAuthException catch (e) {
-        setState(() {
-          isLoginingIn = false;
-        });
         if (e.code == "invalid-credential") {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Wrong password or email"),
-              backgroundColor: Color(0xFFBD4444),
-            )
-          );
+          _showError("Wrong password or email");
         } else if (e.code == "invalid-email") {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Please enter a valid email."),
-              backgroundColor: Color(0xFFBD4444),
-            )
-          );
+          _showError("Please enter a valid email.");
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Something went wrong."),
-              backgroundColor: Color(0xFFBD4444),
-            )
-          );
+          _showError("Something went wrong.");
+        }
+      } finally {
+        if (mounted) {
+          setState(() {
+            isLoggingIn = false;
+          });
         }
       }
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Please fill in all fields."),
-          backgroundColor: Color(0xFFBD4444),
-        )
-      );
+      _showError("Please fill in all fields.");
     }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -102,7 +108,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
               const SizedBox(height: 15),
-              isLoginingIn ? CircularProgressIndicator() : MyButton(onPressed: login, text: "Login"),
+              isLoggingIn ? CircularProgressIndicator() : MyButton(onPressed: login, text: "Login"),
               const SizedBox(height: 15),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

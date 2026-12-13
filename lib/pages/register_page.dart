@@ -20,15 +20,35 @@ class _RegisterPageState extends State<RegisterPage> {
   final _confirmPasswordController = TextEditingController();
   bool isRegistering = false;
 
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: TextStyle(
+            color: Colors.white, 
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: Color(0xFFBD4444),
+      )
+    );
+  }
+
   Future<void> register() async {
-    if (_emailController.text.trim().isNotEmpty && _passwordController.text.trim().isNotEmpty && _confirmPasswordController.text.trim().isNotEmpty) {
+    if (isRegistering) return;
+    if (
+      _emailController.text.trim().isNotEmpty && 
+      _passwordController.text.trim().isNotEmpty && 
+      _confirmPasswordController.text.trim().isNotEmpty
+    ) {
       if (_passwordController.text == _confirmPasswordController.text) {
         try {
           setState(() {
             isRegistering = true;
           });
           await _authService.signUpWithEmailAndPassword(
-            _emailController.text, 
+            _emailController.text.trim(), 
             _passwordController.text,
           );
           if (!mounted) return;
@@ -38,58 +58,37 @@ class _RegisterPageState extends State<RegisterPage> {
             )
           );
         } on FirebaseAuthException catch (e) {
-          setState(() {
-            isRegistering = false;
-          });
+          if (!mounted) return;
           if (e.code == "email-already-in-use") {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text("This email is already registered."),
-                backgroundColor: Color(0xFFBD4444),
-              )
-            );
+            _showError("This email is already registered.");
           } else if (e.code == "invalid-email") {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text("Please enter a valid email."),
-                backgroundColor: Color(0xFFBD4444),
-              )
-            );
+            _showError("Please enter a valid email.");
           } else if (e.code == "weak-password") {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text("Password is too weak."),
-                backgroundColor: Color(0xFFBD4444),
-              )
-            );
+            _showError("Password is too weak.");
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text("Something went wrong."),
-                backgroundColor: Color(0xFFBD4444),
-              )
-            );
+            _showError("Something went wrong.");
+          }
+        } finally {
+          if (mounted) {
+            setState(() {
+              isRegistering = false;
+            });
           }
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "Passwords don't match!", 
-              style: TextStyle(color: Colors.white)
-            ), 
-            backgroundColor: Colors.red,
-          )
-        );
+        _showError("Passwords don't match!");
       }
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Please fill in all fields."),
-          backgroundColor: Color(0xFFBD4444),
-        )
-      );
+      _showError("Please fill in all fields.");
     }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
   }
 
   @override
