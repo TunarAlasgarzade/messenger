@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:messenger/components/my_textfield.dart';
+import 'package:messenger/components/profile_options_sheet.dart';
 import 'package:messenger/pages/login_page.dart';
 import 'package:messenger/services/auth_service.dart';
 import 'package:messenger/services/profile_service.dart';
@@ -23,9 +24,26 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _isDeleting = false;
   String? _profilePhoto;
 
-  Future<void> pickProfilePhoto() async {
+  void showProfileOptions() {
+    showModalBottomSheet(
+      context: context, 
+      builder: (context) => ProfileOptionsSheet(
+        onCameraTap: () {
+          Navigator.pop(context);
+          pickProfilePhoto(ImageSource.camera);
+        },
+        onGalleryTap: () {
+          Navigator.pop(context);
+          pickProfilePhoto(ImageSource.gallery);
+        },
+      ),
+      useSafeArea: true,
+    );
+  }
+
+  Future<void> pickProfilePhoto(ImageSource source) async {
     final XFile? image = await _picker.pickImage(
-      source: ImageSource.gallery
+      source: source
     );
 
     if (image != null) {
@@ -109,16 +127,39 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             children: [
               SizedBox(height: 10),
-              GestureDetector(
-                onTap: () => pickProfilePhoto(),
-                child: CircleAvatar(
-                  radius: 100,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  backgroundImage: _profilePhoto != null ? NetworkImage(_profilePhoto!) : null,
-                  child: _profilePhoto == null 
-                  ? Icon(Icons.person, color: Colors.white, size: 70) 
-                  : null
-                ),
+              Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  GestureDetector(
+                    onTap: _profilePhoto != null 
+                      ? () => showDialog(
+                          context: context, 
+                          builder: (context) => Dialog(
+                            child: InteractiveViewer(
+                              child: Image.network(_profilePhoto!)
+                            ),
+                          ),
+                        ) 
+                      : showProfileOptions,
+                    child: CircleAvatar(
+                      radius: 100,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      backgroundImage: _profilePhoto != null ? NetworkImage(_profilePhoto!) : null,
+                      child: _profilePhoto == null 
+                      ? Icon(Icons.person, color: Colors.white, size: 70) 
+                      : null
+                    ),
+                  ),
+                  if (_profilePhoto != null)
+                  GestureDetector(
+                    onTap: showProfileOptions,
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      child: Icon(Icons.edit, color: Colors.white),
+                    ),
+                  )
+                ]
               ),
               SizedBox(height: 8),
               ListTile(
