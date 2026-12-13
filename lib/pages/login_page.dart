@@ -17,6 +17,7 @@ class _LoginPageState extends State<LoginPage> {
   final _authService = AuthService();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _resetPasswordController = TextEditingController();
   bool isLoggingIn = false;
 
   void _showError(String message) {
@@ -75,6 +76,7 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _resetPasswordController.dispose();
     super.dispose();
   }
 
@@ -88,7 +90,10 @@ class _LoginPageState extends State<LoginPage> {
             children: [
               Icon(Icons.chat, color: Theme.of(context).colorScheme.primary, size: 70),
               const SizedBox(height: 25),
-              Text("Welcome back, you've been missed!", style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+              Text(
+                "Welcome back, you've been missed!", 
+                style: TextStyle(color: Theme.of(context).colorScheme.primary)
+              ),
               const SizedBox(height: 25),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 40),
@@ -107,8 +112,28 @@ class _LoginPageState extends State<LoginPage> {
                   obscureText: true
                 ),
               ),
-              const SizedBox(height: 15),
-              isLoggingIn ? CircularProgressIndicator() : MyButton(onPressed: login, text: "Login"),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => showDialog(
+                      context: context, 
+                      builder: (context) => _forgotPasswordDialog(),
+                    ), 
+                    child: Text(
+                      "Forgot password?",
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      )
+                    ),
+                  ),
+                  SizedBox(width: 35)
+                ],
+              ),
+              isLoggingIn 
+                ? CircularProgressIndicator() 
+                : MyButton(onPressed: login, text: "Login"),
               const SizedBox(height: 15),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -122,7 +147,9 @@ class _LoginPageState extends State<LoginPage> {
                     ), 
                     child: Text(
                       "Register now!", 
-                      style: TextStyle(color: Theme.of(context).colorScheme.primary)
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                      )
                     )
                   )
                 ],
@@ -132,6 +159,51 @@ class _LoginPageState extends State<LoginPage> {
           ),
         )
       ),
+    );
+  }
+
+  Widget _forgotPasswordDialog() {
+    return AlertDialog(
+      title: Text("Forgot Password?"),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text("Enter your email address and we'll send you a password reset link."),
+          SizedBox(height: 25),
+          MyTextfield(
+            controller: _resetPasswordController, 
+            obscureText: false, 
+            hintText: "Email",
+          )
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context), 
+          child: Text(
+            "Cancel",
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: () async {
+            if (_resetPasswordController.text.trim().isEmpty) return;
+            Navigator.pop(context);
+            await _authService.resetPassword(
+              _resetPasswordController.text.trim()
+            );
+            _resetPasswordController.clear();
+          }, 
+          child: Text(
+            "Send",
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
