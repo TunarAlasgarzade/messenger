@@ -30,13 +30,15 @@ class _HomePageState extends State<HomePage> {
           });
         },
       ),
-      body: _selectedIndex == 0 
-        ? ContactsPage() 
-        : _selectedIndex == 1 
-        ? GroupsPage() 
-        : _selectedIndex == 2 
-        ? ProfilePage() 
-        : SettingsPage(),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          ContactsPage(),
+          GroupsPage(),
+          ProfilePage(),
+          SettingsPage(),
+        ],
+      )
     );
   }
 }
