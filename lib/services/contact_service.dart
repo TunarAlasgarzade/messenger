@@ -20,6 +20,7 @@ class ContactService {
             "contactName": contactName,
             "contactEmail": contactEmail,
             "contactID": contactUID,
+            "isBlocked": false,
           }
         );
   }
@@ -31,6 +32,7 @@ class ContactService {
         .collection("Users")
         .doc(currentUserID)
         .collection("contacts")
+        .where("isBlocked", isEqualTo: false)
         .snapshots();
   }
 
@@ -57,25 +59,22 @@ class ContactService {
           {
             "contactName": contactName,
             "contactEmail": contactEmail,
-            "contactID": contactUID,
           }
         );
   }
 
-  Future<void> blockContact(String contactID, String contactName, String contactEmail) async {
+  Future<void> blockContact(String contactID) async {
     final currentUserID = _auth.currentUser!.uid;
 
     await _firestore
         .collection("Users")
         .doc(currentUserID)
-        .collection("blocked_contacts")
+        .collection("contacts")
         .doc(contactID)
-        .set(
+        .update(
           {
-            "contactName": contactName,
-            "contactEmail": contactEmail,
-            "contactID": contactID,
-          }
+            "isBlocked": true,
+          },
         );
   }
 
@@ -85,7 +84,8 @@ class ContactService {
     return _firestore
         .collection("Users")
         .doc(currentUserID)
-        .collection("blocked_contacts")
+        .collection("contacts")
+        .where("isBlocked", isEqualTo: true)
         .snapshots();
   }
 
@@ -95,9 +95,13 @@ class ContactService {
     await _firestore
         .collection("Users")
         .doc(currentUserID)
-        .collection("blocked_contacts")
+        .collection("contacts")
         .doc(contactID)
-        .delete();
+        .update(
+          {
+            "isBlocked": false,
+          },
+        );
   }
   
   Future<String?> getUserUIDByEmail(String email) async {

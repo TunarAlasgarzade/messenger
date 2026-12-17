@@ -119,7 +119,7 @@ class _ContactOptionsSheetState extends State<ContactOptionsSheet> {
                     TextButton(
                       onPressed: () async {
                         Navigator.pop(context);
-                        await contactService.blockContact(widget.contactID, widget.contactName, widget.contactEmail);
+                        await contactService.blockContact(widget.contactID);
                       }, 
                       child: Text("Block", style: TextStyle(color: Theme.of(context).colorScheme.primary))
                     )
