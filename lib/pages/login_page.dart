@@ -18,6 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _resetPasswordController = TextEditingController();
+  bool _isPasswordVisible = false;
   bool isLoggingIn = false;
 
   void _showError(String message) {
@@ -109,7 +110,22 @@ class _LoginPageState extends State<LoginPage> {
                 child: MyTextfield(
                   controller: _passwordController, 
                   hintText: "Password", 
-                  obscureText: true
+                  obscureText: !_isPasswordVisible,
+                  suffixIcon: Padding(
+                    padding: const EdgeInsets.only(right: 3),
+                    child: IconButton(
+                      onPressed: () {
+                        setState(() {
+                          _isPasswordVisible = !_isPasswordVisible;
+                        });
+                      }, 
+                      icon: Icon(
+                        _isPasswordVisible 
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      )
+                    ),
+                  ),
                 ),
               ),
               Row(
