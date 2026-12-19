@@ -27,8 +27,10 @@ class _GroupChatPageState extends State<GroupChatPage> {
   String selectedDocumentID = "";
   String selectedMessage = "";
   bool isLongPressed = false;
+  bool isDisplayNamesLoaded = false;
   Map<String, String> contactNames = {};
   Map<String, String> memberEmails = {};
+  Map<String, String> memberDisplayNames = {};
 
   Future<void> _loadContacts() async {
     final snapshot = await FirebaseFirestore
@@ -58,6 +60,33 @@ class _GroupChatPageState extends State<GroupChatPage> {
     }
     if (!mounted) return;
     setState(() {});
+  }
+
+  Future<void> _loadDisplayNames() async {
+    final snapshot = await FirebaseFirestore
+      .instance
+      .collection("Groups")
+      .doc(widget.groupID)
+      .collection("members")
+      .get();
+
+    for (final member in snapshot.docs) {
+      final profile = await FirebaseFirestore.instance
+        .collection("Users")
+        .doc(member["uid"])
+        .collection("profile")
+        .doc("data")
+        .get();
+      final displayName = profile.data()?["displayName"];
+      if (displayName == null || displayName.toString().trim().isEmpty) {
+        continue;
+      }
+      memberDisplayNames[member["uid"]] = displayName.toString();
+    }
+    if (!mounted) return;
+    setState(() {
+      isDisplayNamesLoaded = true;
+    });
   }
 
   bool isSameDay(Timestamp first, Timestamp second) {
@@ -95,6 +124,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
   void initState() {
     super.initState();
     _loadContacts();
+    _loadDisplayNames();
     _loadEmails();
   }
   
@@ -110,7 +140,7 @@ class _GroupChatPageState extends State<GroupChatPage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
-        title: GestureDetector(
+        title: InkWell(
           child: Text(
             widget.groupName, 
             style: TextStyle(color: Colors.white)
@@ -281,7 +311,13 @@ class _GroupChatPageState extends State<GroupChatPage> {
       timestamp: timestamp, 
       isCurrentUser: senderID == userID, 
       isSelected: selectedDocumentID == doc.id,
-      senderName: contactNames[senderID] ?? memberEmails[senderID] ?? "",
+      senderName: contactNames[senderID] ?? (
+        isDisplayNamesLoaded 
+          ? memberDisplayNames[senderID] != null
+            ? "~ ${memberDisplayNames[senderID]}"
+            : memberEmails[senderID] ?? ""
+          : ""
+      ),
       onLongPress: () {
         if (senderID == userID) {
           setState(() {

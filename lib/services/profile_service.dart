@@ -162,4 +162,47 @@ class ProfileService {
       SetOptions(merge: true),
     );
   }
+
+  Future<void> setDisplayName(String displayName) async {
+    final currentUserID = _auth.currentUser!.uid;
+
+    await _firestore
+      .collection("Users")
+      .doc(currentUserID)
+      .collection("profile")
+      .doc("data")
+      .set(
+        {
+          "displayName": displayName,
+        },
+        SetOptions(merge: true),
+      );
+  }
+
+  Stream<String?> getDisplayName() {
+    final currentUserID = _auth.currentUser!.uid;
+
+    return _firestore
+      .collection("Users")
+      .doc(currentUserID)
+      .collection("profile")
+      .doc("data")
+      .snapshots()
+      .map(
+        (doc) => doc.data()?["displayName"] as String?
+      );
+  }
+
+  Future<void> deleteDisplayName() async {
+    final currentUserID = _auth.currentUser!.uid;
+
+    await _firestore
+      .collection("Users")
+      .doc(currentUserID)
+      .collection("profile")
+      .doc("data")
+      .update({
+        "displayName": FieldValue.delete(),
+      });
+  }
 }

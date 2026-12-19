@@ -27,9 +27,11 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
   final _firestore = FirebaseFirestore.instance;
   Map<String, dynamic> contactNames = {};
   Map<String, String> memberEmails = {};
+  Map<String, String> memberDisplayNames = {};
   String? groupName;
   bool isAdmin = false;
   bool membersCanEditInfo = false;
+  bool isDisplayNamesLoaded = false;
 
   Future<void> _addMember() async {
     List<String> selectedUsers = [];
@@ -173,6 +175,33 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
     setState(() {});
   }
 
+  Future<void> _loadDisplayNames() async {
+    final snapshot = await FirebaseFirestore
+      .instance
+      .collection("Groups")
+      .doc(widget.groupID)
+      .collection("members")
+      .get();
+
+    for (final member in snapshot.docs) {
+      final profile = await FirebaseFirestore.instance
+        .collection("Users")
+        .doc(member["uid"])
+        .collection("profile")
+        .doc("data")
+        .get();
+      final displayName = profile.data()?["displayName"];
+      if (displayName == null || displayName.toString().trim().isEmpty) {
+        continue;
+      }
+      memberDisplayNames[member["uid"]] = displayName.toString();
+    }
+    if (!mounted) return;
+    setState(() {
+      isDisplayNamesLoaded = true;
+    });
+  }
+
   Future<void> _checkAdmin() async {
     final memberDoc = await _firestore
         .collection("Groups")
@@ -202,6 +231,7 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
   void initState() {
     super.initState();
     _loadContacts();
+    _loadDisplayNames();
     _loadEmails();
     _checkAdmin();
     _loadGroupSettings();
@@ -397,7 +427,13 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
                   if (members["uid"] == userID) {
                     memberName = "You";
                   } else {
-                    memberName = contactNames[members["uid"]] ?? memberEmails[members["uid"]] ?? "";
+                    memberName = contactNames[members["uid"]] ?? (
+                      isDisplayNamesLoaded
+                        ? memberDisplayNames[members["uid"]] != null
+                            ? "~ ${memberDisplayNames[members["uid"]]}"
+                            : memberEmails[members["uid"]] ?? ""
+                        : ""
+                    );
                   }
                   final memberRole = members["role"];
                   return ListTile(

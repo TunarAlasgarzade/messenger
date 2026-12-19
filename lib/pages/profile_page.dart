@@ -16,6 +16,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final _passwordController = TextEditingController();
+  final _displayNameController = TextEditingController();
   final _picker = ImagePicker();
   final userEmail = FirebaseAuth.instance.currentUser!.email;
   final _authService = AuthService();
@@ -111,6 +112,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     _passwordController.dispose();
+    _displayNameController.dispose();
     super.dispose();
   }
 
@@ -162,6 +164,74 @@ class _ProfilePageState extends State<ProfilePage> {
                 ]
               ),
               SizedBox(height: 8),
+              StreamBuilder<String?>(
+                stream: _profileService.getDisplayName(),
+                builder: (context, snapshot) {
+                  return ListTile(
+                    leading: Icon(Icons.person_outline),
+                    title: Text("Display Name"),
+                    subtitle: Text(
+                      snapshot.data == null 
+                        ? "Add display name" 
+                        : snapshot.data.toString(), 
+                      style: TextStyle(
+                        color: snapshot.data == null 
+                          ? Theme.of(context).colorScheme.primary 
+                          : null,
+                        fontWeight: snapshot.data == null ? FontWeight.bold : null
+                      ),
+                    ),
+                    onTap: () {
+                      _displayNameController.text = snapshot.data ?? "";
+                      showDialog(
+                        context: context, 
+                        builder: (context) => AlertDialog(
+                          title: Text(
+                            snapshot.data == null 
+                            ? "Add Display Name" 
+                            : "Edit Display Name"
+                          ),
+                          content: MyTextfield(
+                            controller: _displayNameController, 
+                            obscureText: false, 
+                            hintText: "Display Name"
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context), 
+                              child: Text(
+                                "Cancel", style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              )
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                if (_displayNameController.text.isEmpty) {
+                                  Navigator.pop(context);
+                                  _profileService.deleteDisplayName();
+                                } else if (_displayNameController.text.trim().isEmpty) {
+                                  return;
+                                } else {
+                                  Navigator.pop(context);
+                                  _profileService.setDisplayName(
+                                    _displayNameController.text.trim(),
+                                  );
+                                }
+                              },
+                              child: Text(
+                                "Save", style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              )
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                  );
+                }
+              ),
               ListTile(
                 leading: Icon(Icons.email_outlined),
                 title: Text("Email"),
